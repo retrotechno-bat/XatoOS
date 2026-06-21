@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>XatoOS — операционная система в разработке</title>
+<style>
+  @import url('https://cdnjs.cloudflare.com/ajax/libs/ibm-plex/6.4.0/css/ibm-plex-mono.min.css');
+  @import url('https://cdnjs.cloudflare.com/ajax/libs/inter-ui/3.19.3/inter.min.css');
+
+  :root{
+    --bg: #070b08;
+    --bg-panel: #0d1410;
+    --line: #1c2b20;
+    --green: #3ddc6f;
+    --green-dim: #1f3d28;
+    --green-bright: #8cffb0;
+    --text: #d8e8dc;
+    --muted: #6b8a76;
+  }
+
+  *{ margin:0; padding:0; box-sizing:border-box; }
+  html{ scroll-behavior:smooth; }
+
+  body{
+    background:
+      radial-gradient(ellipse 80% 50% at 50% -10%, rgba(61,220,111,0.08), transparent),
+      var(--bg);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    line-height: 1.55;
+    overflow-x: hidden;
+  }
+
+  ::selection{ background: var(--green-dim); color: var(--green-bright); }
+
+  a{ color: var(--green-bright); text-decoration: none; }
+
+  .mono{ font-family: 'IBM Plex Mono', monospace; }
+
+  /* Scanline texture, very subtle */
+  body::before{
+    content:"";
+    position:fixed; inset:0;
+    pointer-events:none;
+    background: repeating-linear-gradient(
+      to bottom,
+      rgba(255,255,255,0.012) 0px,
+      rgba(255,255,255,0.012) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+    z-index: 50;
+  }
+
+  .wrap{ max-width: 920px; margin: 0 auto; padding: 0 24px; }
+
+  /* NAV */
+  nav{
+    position: sticky; top:0; z-index: 40;
+    background: rgba(7,11,8,0.85);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line);
+  }
+  nav .wrap{ display:flex; align-items:center; justify-content:space-between; height:56px; }
+  .brand{ font-family:'IBM Plex Mono',monospace; font-weight:600; letter-spacing:0.02em; color:var(--green-bright); font-size:15px; }
+  .brand .dot{ color: var(--green); animation: blink 1.4s steps(1) infinite; }
+  nav ul{ list-style:none; display:flex; gap:28px; }
+  nav ul a{ color:var(--muted); font-family:'IBM Plex Mono',monospace; font-size:13px; transition: color .15s; }
+  nav ul a:hover{ color: var(--green-bright); }
+
+  @keyframes blink{ 50%{ opacity:0; } }
+
+  /* HERO / BOOT SEQUENCE */
+  .hero{ padding: 88px 0 64px; }
+  .boot{
+    background: var(--bg-panel);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 22px 24px 26px;
+    font-family:'IBM Plex Mono',monospace;
+    font-size: 13px;
+    color: var(--muted);
+    box-shadow: 0 0 0 1px rgba(61,220,111,0.03), 0 20px 60px -30px rgba(61,220,111,0.25);
+    min-height: 280px;
+  }
+  .boot .titlebar{
+    display:flex; gap:6px; margin-bottom:16px; opacity:0.5;
+  }
+  .boot .titlebar span{ width:9px; height:9px; border-radius:50%; background: var(--line); }
+  .boot-line{ white-space:pre-wrap; opacity:0; animation: appear .15s forwards; }
+  .boot-line .ok{ color: var(--green); }
+  .boot-line .tag{ color: var(--green-bright); }
+  @keyframes appear{ to{ opacity:1; } }
+
+  .cursor{ display:inline-block; width:7px; height:14px; background: var(--green-bright); vertical-align:-2px; animation: blink .9s steps(1) infinite; }
+
+  .hero h1{
+    font-family:'IBM Plex Mono',monospace;
+    font-size: clamp(32px, 6vw, 52px);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    margin: 36px 0 10px;
+    color: var(--green-bright);
+  }
+  .hero h1 span{ color: var(--text); font-weight:400; }
+  .hero p.lead{
+    color: var(--muted);
+    font-size: 17px;
+    max-width: 56ch;
+    margin-bottom: 26px;
+  }
+  .status-row{ display:flex; gap:10px; flex-wrap:wrap; }
+  .pill{
+    font-family:'IBM Plex Mono',monospace;
+    font-size: 12px;
+    border: 1px solid var(--line);
+    color: var(--muted);
+    padding: 6px 12px;
+    border-radius: 100px;
+    display:flex; align-items:center; gap:7px;
+  }
+  .pill .led{ width:7px; height:7px; border-radius:50%; background: var(--green); box-shadow: 0 0 8px var(--green); }
+
+  /* SECTIONS */
+  section{ padding: 56px 0; border-top: 1px solid var(--line); }
+  .eyebrow{
+    font-family:'IBM Plex Mono',monospace;
+    font-size: 12px;
+    color: var(--green);
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    margin-bottom: 10px;
+  }
+  h2{ font-size: 26px; font-weight: 600; margin-bottom: 14px; color: var(--text); }
+  section > .wrap > p{ color: var(--muted); max-width: 62ch; margin-bottom: 28px; }
+
+  /* component grid */
+  .components{
+    display:grid; grid-template-columns: repeat(auto-fit, minmax(240px,1fr));
+    gap: 1px;
+    background: var(--line);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    overflow:hidden;
+  }
+  .component{
+    background: var(--bg-panel);
+    padding: 22px;
+  }
+  .component .path{
+    font-family:'IBM Plex Mono',monospace;
+    font-size: 12px;
+    color: var(--green);
+    margin-bottom: 8px;
+  }
+  .component h3{ font-size: 16px; margin-bottom: 6px; font-weight:600; }
+  .component p{ font-size: 14px; color: var(--muted); }
+
+  /* roadmap */
+  .roadmap{ display:flex; flex-direction:column; border-top:1px solid var(--line); }
+  .road-item{
+    display:grid; grid-template-columns: 110px 130px 1fr;
+    gap: 16px;
+    padding: 16px 0;
+    border-bottom: 1px solid var(--line);
+    align-items:center;
+  }
+  .road-item .ver{ font-family:'IBM Plex Mono',monospace; color: var(--green-bright); font-size:13px; }
+  .road-item .state{
+    font-family:'IBM Plex Mono',monospace; font-size:11px;
+    text-transform:uppercase; letter-spacing:.06em;
+    padding: 4px 9px; border-radius:4px; width:fit-content;
+  }
+  .state.done{ background: rgba(61,220,111,0.12); color: var(--green-bright); }
+  .state.wip{ background: rgba(255,200,80,0.10); color: #ffd27a; }
+  .state.planned{ background: rgba(255,255,255,0.04); color: var(--muted); }
+  .road-item .desc{ font-size: 14px; color: var(--text); }
+
+  /* log / follow */
+  .follow{
+    display:flex; gap:14px; flex-wrap:wrap;
+  }
+  .btn{
+    font-family:'IBM Plex Mono',monospace;
+    font-size: 13px;
+    border: 1px solid var(--green-dim);
+    color: var(--green-bright);
+    padding: 11px 18px;
+    border-radius: 5px;
+    background: rgba(61,220,111,0.05);
+    transition: all .15s;
+  }
+  .btn:hover{ background: rgba(61,220,111,0.14); border-color: var(--green); }
+  .btn.ghost{ color: var(--muted); border-color: var(--line); background:transparent; }
+  .btn.ghost:hover{ color: var(--text); border-color: var(--muted); }
+
+  footer{
+    border-top: 1px solid var(--line);
+    padding: 28px 0 40px;
+    font-family:'IBM Plex Mono',monospace;
+    font-size: 12px;
+    color: var(--muted);
+    display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px;
+  }
+
+  @media (max-width: 600px){
+    .road-item{ grid-template-columns: 1fr; gap:6px; }
+    nav ul{ display:none; }
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    .boot-line{ animation:none; opacity:1; }
+    .cursor, .brand .dot{ animation:none; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <div class="brand">xato<span class="dot">_</span>os</div>
+    <ul>
+      <li><a href="#about">о проекте</a></li>
+      <li><a href="#components">компоненты</a></li>
+      <li><a href="#roadmap">дорожная карта</a></li>
+      <li><a href="#follow">следить</a></li>
+    </ul>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="boot mono" id="boot"></div>
+
+    <h1>Xato<span>OS</span></h1>
+    <p class="lead">Операционная система, которую я строю с нуля — ядро, загрузчик, оболочка. Открытый процесс разработки, без обещаний даты релиза.</p>
+
+    <div class="status-row">
+      <span class="pill"><span class="led"></span>в активной разработке</span>
+      <span class="pill">соло-проект</span>
+      <span class="pill">x86_64</span>
+    </div>
+  </div>
+</header>
+
+<section id="about">
+  <div class="wrap">
+    <div class="eyebrow">// о проекте</div>
+    <h2>Зачем ещё одна ОС</h2>
+    <p>
+      XatoOS — учебный и личный проект: разобраться, как устроена система на самом
+      низком уровне, от загрузки процессора до первого процесса пользовательского
+      пространства. Никакой коммерции, никакого хайпа — только код, который я пишу
+      и документирую по мере того, как сам в этом разбираюсь.
+    </p>
+  </div>
+</section>
+
+<section id="components">
+  <div class="wrap">
+    <div class="eyebrow">// архитектура</div>
+    <h2>Из чего состоит система</h2>
+    <div class="components">
+      <div class="component">
+        <div class="path">/boot</div>
+        <h3>Загрузчик</h3>
+        <p>Переход из реального режима в защищённый, передача управления ядру.</p>
+      </div>
+      <div class="component">
+        <div class="path">/kernel</div>
+        <h3>Ядро</h3>
+        <p>Управление памятью, планировщик задач, обработка прерываний.</p>
+      </div>
+      <div class="component">
+        <div class="path">/drivers</div>
+        <h3>Драйверы</h3>
+        <p>Базовая поддержка клавиатуры, экрана и диска.</p>
+      </div>
+      <div class="component">
+        <div class="path">/shell</div>
+        <h3>Оболочка</h3>
+        <p>Минимальный командный интерпретатор для взаимодействия с системой.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="roadmap">
+  <div class="wrap">
+    <div class="eyebrow">// дорожная карта</div>
+    <h2>Статус разработки</h2>
+    <div class="roadmap">
+      <div class="road-item">
+        <span class="ver mono">0.1</span>
+        <span class="state done">готово</span>
+        <span class="desc">Загрузчик и переход в защищённый режим</span>
+      </div>
+      <div class="road-item">
+        <span class="ver mono">0.2</span>
+        <span class="state wip">в работе</span>
+        <span class="desc">Базовое ядро и обработчики прерываний</span>
+      </div>
+      <div class="road-item">
+        <span class="ver mono">0.3</span>
+        <span class="state planned">план</span>
+        <span class="desc">Менеджер памяти и простой планировщик</span>
+      </div>
+      <div class="road-item">
+        <span class="ver mono">0.4</span>
+        <span class="state planned">план</span>
+        <span class="desc">Минимальная командная оболочка</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="follow">
+  <div class="wrap">
+    <div class="eyebrow">// контакт</div>
+    <h2>Следить за разработкой</h2>
+    <p>Проект открыт для тех, кому интересен низкоуровневый код. Ссылки появятся здесь по мере готовности.</p>
+    <div class="follow">
+      <a class="btn" href="#">репозиторий</a>
+      <a class="btn ghost" href="#">дневник разработки</a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap" style="display:flex; justify-content:space-between; width:100%; flex-wrap:wrap; gap:10px;">
+    <span>xatoOS — личный проект</span>
+    <span>сборка: разработка</span>
+  </div>
+</footer>
+
+<script>
+  const bootLines = [
+    { t: "XatoOS boot loader v0.1", cls:"" },
+    { t: "checking memory... <span class='ok'>OK</span>", cls:"" },
+    { t: "loading kernel image... <span class='ok'>OK</span>", cls:"" },
+    { t: "init scheduler... <span class='ok'>OK</span>", cls:"" },
+    { t: "mounting <span class='tag'>/dev/shell</span>... <span class='ok'>OK</span>", cls:"" },
+    { t: "&nbsp;", cls:"" },
+    { t: "welcome to <span class='tag'>xatoOS</span><span class='cursor'></span>", cls:"" },
+  ];
+  const boot = document.getElementById('boot');
+  const titlebar = document.createElement('div');
+  titlebar.className = 'titlebar';
+  titlebar.innerHTML = '<span></span><span></span><span></span>';
+  boot.appendChild(titlebar);
+
+  let delay = 120;
+  bootLines.forEach((line, i) => {
+    const el = document.createElement('div');
+    el.className = 'boot-line';
+    el.innerHTML = line.t;
+    el.style.animationDelay = delay + 'ms';
+    boot.appendChild(el);
+    delay += 220 + Math.random()*180;
+  });
+</script>
+
+</body>
+</html>
